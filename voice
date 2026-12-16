@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# voice on | off | use <name> | speed <n> | say <text> | stop | list | log
+SRC="${BASH_SOURCE[0]}"; while [ -L "$SRC" ]; do T="$(readlink "$SRC")"; [[ $T = /* ]] && SRC="$T" || SRC="$(dirname "$SRC")/$T"; done
+D="$(cd "$(dirname "$SRC")" && pwd)"; C="$D/config.json"; PY="$D/.venv/bin/python"
+[ -f "$C" ] || echo '{"enabled": true, "voice": "af_heart", "speed": 1.0}' > "$C"
+set_key() { "$PY" -c "import json,sys;p=sys.argv[1];c=json.load(open(p));c[sys.argv[2]]=json.loads(sys.argv[3]);json.dump(c,open(p,'w'))" "$C" "$1" "$2"; }
+stop() { pkill -f claude-voice.wav 2>/dev/null; true; }
+case "$1" in
+  on)    set_key enabled true;  echo "voice on";;
+  off)   set_key enabled false; stop; echo "voice off";;
+  use)   [ -n "$2" ] || { echo "usage: voice use <name>   (see: voice list)"; exit 1; }
+         set_key voice "\"$2\""; "$PY" "$D/speak.py" "Hi, this is ${2#*_}.";;
+  speed) set_key speed "${2:-1.0}"; echo "speed ${2:-1.0}";;
+  say)   shift; "$PY" "$D/speak.py" "$*";;
+  stop)  stop;;
+  log)   tail -n "${2:-20}" "$D/hook.log" 2>/dev/null || echo "no log yet";;
+  list)  cat <<'L'
+American women: af_heart af_bella af_nicole af_sarah af_sky af_nova af_alloy af_aoede af_jessica af_kore af_river
+American men:   am_michael am_adam am_eric am_liam am_onyx am_puck am_echo am_fenrir am_santa
+British women:  bf_emma bf_isabella bf_alice bf_lily
+British men:    bm_george bm_daniel bm_lewis bm_fable
+L
+  ;;
+  *)     cat "$C"; echo; echo "usage: voice on | off | use <name> | speed <0.8-1.4> | say <text> | stop | list | log";;
+esac
